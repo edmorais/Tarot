@@ -71,7 +71,8 @@ Sources:
 ## Around the table
 
 - **Atmosphere:** each table has its own: candles on Candlelit Velvet and on Slate & Stone, twinkling star motes on Starry Night, window light on Parchment (`src/lib/three/atmosphere.ts`). An optional synthesised soundscape is in `src/lib/audio/ambience.ts`.
-- **Graphics:** Auto, Full or Battery saver. Auto samples the frame rate early on and switches to the saver on slow devices. The saver turns off shadows and dust and renders at standard resolution.
+- **Visual effects:** the table is drawn through a post-processing chain (`src/lib/three/fx.ts`): bloom, then tone mapping, then one grading shader. Each table has its own look (`THEME_LOOK`): Candleglow (Candlelit Velvet), Astral (Starry Night), Enchanted Mist (Slate & Stone) and Sunlit Study (Parchment). With effects off, the scene is rendered straight to the screen at no extra cost.
+- **Graphics:** Auto, Full or Battery saver. Auto samples the frame rate early on and switches to the saver on slow devices. The saver turns off shadows, dust and the bloom pass, and renders at standard resolution.
 - **Story scenes:** the narrators describe the picture on the card in front of you, per deck (`src/lib/data/scenes.ts`).
 - **Daily ritual:** once drawn, today's Card of the Day stays on the home screen until midnight.
 - **Journal:** saved in localStorage. Search across cards, spreads and notes, and an Insights view (cards that keep returning, the balance of suits against chance, favourite spreads).

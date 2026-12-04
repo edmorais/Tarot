@@ -13,6 +13,7 @@ interface Saved {
   labels: boolean;
   ambience: boolean;
   graphics: 'auto' | 'full' | 'saver';
+  effects: boolean;
   deck: DeckId;
   reversals: boolean;
   drawMode: 'pick' | 'deal';
@@ -45,6 +46,8 @@ class Settings {
   ambience = $state(false);
   /** 'auto' turns the battery saver on by itself on slow devices */
   graphics = $state<'auto' | 'full' | 'saver'>('auto');
+  /** the table's visual effect (Candleglow, Enchanted Mist, Astral…), chosen by the table */
+  effects = $state(true);
 
   constructor() {
     Object.assign(this, load());
@@ -54,6 +57,7 @@ class Settings {
           deck: this.deck, reversals: this.reversals, drawMode: this.drawMode,
           narrator: this.narrator, theme: this.theme, sound: this.sound, haptics: this.haptics,
           textSize: this.textSize, labels: this.labels, ambience: this.ambience, graphics: this.graphics,
+          effects: this.effects,
         };
         try {
           localStorage.setItem(KEY, JSON.stringify(s));

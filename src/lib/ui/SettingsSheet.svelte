@@ -16,6 +16,7 @@
   import { ui } from '../state/ui.svelte';
   import { pwa } from '../state/pwa.svelte';
   import { DECK_BY_ID } from '../data/decks';
+  import { LOOK_NAME, THEME_LOOK } from '../three/fx';
 
   /** a new deck means new pictures: retell any open reading with that deck's scenes */
   function chooseDeck(id: DeckId) {
@@ -43,6 +44,11 @@
   async function install() {
     if (await pwa.install()) ui.say('Arcana is on your home screen');
   }
+
+  // each table has its own effect; say which one this table gets
+  const effectNote = $derived(
+    `Each table has its own effect: ${LOOK_NAME[THEME_LOOK[settings.theme]]} on ${THEMES.find((t) => t.id === settings.theme)?.name ?? 'this table'}.`,
+  );
 </script>
 
 <svelte:window onkeydown={(e) => ui.settingsOpen && e.key === 'Escape' && (ui.settingsOpen = false)} />
@@ -128,7 +134,10 @@
       <section class="toggles">
         <label><span>Position names<small>Show what each place in the spread means, beside it on the table.</small></span>
           <input type="checkbox" bind:checked={settings.labels} /></label>
+        <label><span>Visual effects<small>{effectNote}</small></span>
+          <input type="checkbox" bind:checked={settings.effects} /></label>
       </section>
+
 
       <section>
         <p class="eyebrow">Graphics</p>

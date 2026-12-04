@@ -6,8 +6,20 @@
   import { settings } from '../state/settings.svelte';
   import { THEME_BY_ID } from '../data/themes';
   import { ui } from '../state/ui.svelte';
+  import { Fx, THEME_LOOK } from './fx';
 
-  const { scene, renderer, size, dom, dpr } = useThrelte();
+  const { scene, renderer, size, dom, dpr, camera, autoRender, renderStage } = useThrelte();
+
+  // we draw each frame ourselves, through the table's visual effect (or straight, when effects are off)
+  const fx = new Fx(renderer as THREE.WebGLRenderer, scene);
+  $effect(() => {
+    const was = autoRender.current;
+    autoRender.set(false);
+    return () => autoRender.set(was);
+  });
+  $effect(() => fx.setLook(settings.effects ? THEME_LOOK[settings.theme] : 'none'));
+  useTask((dt) => fx.draw(rig.camera ?? camera.current, dt), { stage: renderStage, autoInvalidate: false });
+  if (import.meta.env.DEV) (window as unknown as { fx: Fx }).fx = fx;
 
   // graphics quality: Full, Battery saver, or Auto (saver switches on if frames run slow)
   rig.onSlow = () => (ui.autoSaver = true);
@@ -15,6 +27,7 @@
     const low = settings.graphics === 'saver' || (settings.graphics === 'auto' && ui.autoSaver);
     rig.autoQuality = settings.graphics === 'auto';
     rig.setLowPower(low);
+    fx.lowPower = low;
     dpr.set(low ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   });
   rig.attach(scene, renderer as THREE.WebGLRenderer);

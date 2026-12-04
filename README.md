@@ -111,7 +111,8 @@ Tap the gear at the top right.
 - **Table:** Candlelit Velvet, Starry Night, Parchment or Slate & Stone. Each table has its own light: candles, starlight or a window.
 - **Text size:** Small, Medium or Large, for the story text.
 - **Position names:** show what each place in the spread means, on the table.
-- **Graphics:** *Auto* gives full detail and switches to the battery saver if your phone runs slowly. *Battery saver* turns off shadows and floating dust. *Full* always keeps full detail.
+- **Visual effects:** each table gets its own touch of magic. Candlelit Velvet glows in the candlelight, Starry Night has a slow nebula and twinkling stars, Slate & Stone has drifting mist and fireflies, and Parchment has shafts of afternoon sun with dust turning in the light. Turn it off for the plain table.
+- **Graphics:** *Auto* gives full detail and switches to the battery saver if your phone runs slowly. *Battery saver* turns off shadows and floating dust, and softens the visual effects. *Full* always keeps full detail.
 
 **Sound & touch**
 - **Sound:** soft shuffles, flips and chimes.
