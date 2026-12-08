@@ -37,7 +37,13 @@
     });
   });
 
+  /** bring a folded story back: the narrator and the Turn buttons both lead to new text */
+  function unfold() {
+    if (size === 'collapsed') size = 'normal';
+  }
+
   function setNarrator(id: NarratorId) {
+    unfold();
     settings.narrator = id;
     reading.retell();
   }
@@ -108,11 +114,11 @@
 
   <footer>
     {#if reading.phase === 'reveal' && next}
-      <button class="btn-primary" onclick={() => reading.revealNext()} disabled={reading.busy}>
+      <button class="btn-primary" onclick={() => (unfold(), reading.revealNext())} disabled={reading.busy}>
         Turn · {next.label}
       </button>
     {:else if reading.allTurned}
-      <button class="btn-primary whole" onclick={() => reading.revealWhole()} disabled={reading.busy} in:fade={{ duration: 400 }}>
+      <button class="btn-primary whole" onclick={() => (unfold(), reading.revealWhole())} disabled={reading.busy} in:fade={{ duration: 400 }}>
         <Icon name="star" size={16} /> Hear the whole reading
       </button>
     {:else if reading.phase === 'done'}
