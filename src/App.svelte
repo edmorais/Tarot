@@ -15,7 +15,6 @@
   import { settings, TEXT_SCALE } from './lib/state/settings.svelte';
   import { ui } from './lib/state/ui.svelte';
   import { pwa } from './lib/state/pwa.svelte';
-  import { rig } from './lib/three/TableRig';
   import Icon from './lib/ui/Icon.svelte';
   import { setAmbience } from './lib/audio/ambience';
   import { hints } from './lib/state/hints.svelte';
@@ -99,10 +98,6 @@
       <button onclick={() => hints.dismiss()} aria-label="Dismiss tip">Got it</button>
     </div>
   {/key}
-{:else if ui.viewMoved}
-  <button class="reset-view" onclick={() => rig.resetView()} transition:fly={{ y: -10, duration: 300 }} aria-label="Reset the view of the table">
-    <Icon name="restart" size={15} /> Reset view
-  </button>
 {/if}
 
 {#if ui.toast}
@@ -160,30 +155,6 @@
     font-size: var(--fs-label);
     letter-spacing: 0.12em;
     text-transform: uppercase;
-  }
-  .reset-view {
-    position: fixed;
-    z-index: 15;
-    top: calc(var(--safe-top) + 66px);
-    left: 50%;
-    translate: -50% 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 14px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
-    backdrop-filter: blur(10px);
-    color: var(--text);
-    font-family: var(--display);
-    font-size: var(--fs-label);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  .reset-view:active {
-    transform: scale(0.96);
   }
   .toast {
     position: fixed;

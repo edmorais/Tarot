@@ -10,7 +10,14 @@
   import { journal } from '../state/journal.svelte';
   import { ui } from '../state/ui.svelte';
 
-  let expanded = $state(false);
+  // on phones the panel has three sizes: collapsed (just the header and the Turn button, so the
+  // cards fill the screen), normal, and expanded for reading; wide screens ignore this
+  type Size = 'collapsed' | 'normal' | 'expanded';
+  let size = $state<Size>('normal');
+  const ORDER: Size[] = ['collapsed', 'normal', 'expanded'];
+  const step = (by: number) => (size = ORDER[Math.max(0, Math.min(2, ORDER.indexOf(size) + by))]);
+  /** the newest chapter, shown in the header while the story is folded away */
+  const latest = $derived(reading.chapters.at(-1));
   let body: HTMLDivElement | undefined = $state();
   let dragStart: number | null = null;
 
@@ -22,7 +29,8 @@
   // .body is the offsetParent, so offsetTop is the chapter's place in the scrolled text
   $effect(() => {
     const n = reading.chapters.length;
-    if (!n || !body) return;
+    // folded away, there is nothing to scroll; unfolding runs this again and lands on the newest chapter
+    if (!n || !body || size === 'collapsed') return;
     void tick().then(() => {
       const last = body?.querySelector<HTMLElement>('article:last-of-type');
       if (last && body) body.scrollTo({ top: Math.max(0, last.offsetTop - 8), behavior: 'smooth' });
@@ -42,19 +50,24 @@
     if (dragStart == null) return;
     const dy = e.clientY - dragStart;
     dragStart = null;
-    if (Math.abs(dy) < 8) expanded = !expanded;
-    else expanded = dy < 0;
+    // a tap folds the story away, or brings it back; a drag steps through the sizes
+    if (Math.abs(dy) < 8) size = size === 'normal' ? 'collapsed' : 'normal';
+    else step(dy < 0 ? 1 : -1);
   }
 </script>
 
-<section class="sheet panel" class:expanded class:done={reading.phase === 'done'} use:inset={{ mobile: 'bottom', desktop: 'right', max: 0.6 }} transition:fly={{ y: 60, duration: 550, opacity: 0 }}>
+<section class="sheet panel" class:expanded={size === 'expanded'} class:collapsed={size === 'collapsed'} class:done={reading.phase === 'done'} use:inset={{ mobile: 'bottom', desktop: 'right', max: 0.6 }} transition:fly={{ y: 60, duration: 550, opacity: 0 }}>
   <div class="head" onpointerdown={grabDown} onpointerup={grabUp} role="presentation">
-    <button class="grab" aria-label={expanded ? 'Collapse story' : 'Expand story'} onclick={(e) => e.stopPropagation()} onpointerup={grabUp}>
-      <span class="chev" class:down={expanded}><Icon name="chevron" size={18} /></span>
+    <button class="grab" aria-label={size === 'collapsed' ? 'Show the story' : 'Fold the story away'} aria-expanded={size !== 'collapsed'} onclick={(e) => e.stopPropagation()} onpointerup={grabUp}>
+      <span class="chev" class:down={size !== 'collapsed'}><Icon name="chevron" size={18} /></span>
     </button>
     <div class="who">
       <span class="eyebrow">{narrator.name}</span>
-      <span class="epithet">{narrator.epithet}</span>
+      {#if size === 'collapsed' && latest}
+        <span class="epithet peek">{latest.subtitle}</span>
+      {:else}
+        <span class="epithet">{narrator.epithet}</span>
+      {/if}
     </div>
     <div class="chips switch">
       {#each NARRATOR_LIST as n}
@@ -145,6 +158,19 @@
   }
   .sheet.expanded {
     height: 86vh;
+  }
+  /* folded away: only the header and the footer remain, and the table gets the screen */
+  .sheet.collapsed {
+    height: auto;
+  }
+  .sheet.collapsed .body {
+    display: none;
+  }
+  .peek {
+    max-width: 52vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .head {
     display: flex;
@@ -309,7 +335,8 @@
   @media (min-width: 900px) {
     .sheet,
     .sheet.done,
-    .sheet.expanded {
+    .sheet.expanded,
+    .sheet.collapsed {
       top: 80px;
       left: auto;
       right: 20px;
@@ -321,6 +348,9 @@
     }
     .grab {
       display: none;
+    }
+    .sheet.collapsed .body {
+      display: block;
     }
     .head {
       padding-top: 14px;

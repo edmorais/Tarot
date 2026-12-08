@@ -38,7 +38,7 @@ The reading is saved to your journal by itself, so you never lose it.
 - **Pinch** (or use the mouse wheel) to zoom in and out.
 - **Double-tap** an empty part of the table to set it straight again.
 
-If you have moved the view, a small button also appears so that you can reset it.
+On a phone, tap the small handle at the top of the story panel to fold the story away and see the whole spread. The Turn button stays, so you can keep turning cards; tap the handle again to read on. Drag the handle up to give the story more room.
 
 ## The spreads
 
