@@ -64,6 +64,9 @@ Sources:
 
 ## Install and offline
 
+- **Install button** (`src/lib/state/pwa.svelte.ts`): uses the Web Install API (`navigator.install()`) where the browser has it, then the stored `beforeinstallprompt` event, then written instructions. The API is new and Chromium-only, so keep the fallbacks. It must be called straight from a tap.
+- **Manifest `id`** (`vite.config.ts`): `navigator.install()` fails with a `DataError` without it. It is `/Tarot/`, the path on GitHub Pages. Changing it makes browsers treat Arcana as a different app, so existing installs would stop matching.
+- **Install dialog screenshots** are in `public/screenshots/` and are not precached. If you replace one, update its `sizes` in the manifest.
 - The app shell and fonts are precached.
 - Scanned card art is cached as it is drawn (runtime cache `arcana-decks`), or all at once from **Settings → App & offline → Keep this deck offline**.
 - App updates wait until the app is in the background on the home screen, or until the reader taps **Update** in Settings, so they never interrupt a reading.

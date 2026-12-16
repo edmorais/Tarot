@@ -8,14 +8,16 @@ Arcana works best on a phone, but it also runs on a tablet or a computer. Once i
 
 *Building or changing the app? See [Developers.md](Developers.md).*
 
-## Install it on your phone
+## Install it
 
-Open [edmorais.github.io/Tarot](https://edmorais.github.io/Tarot/) in your phone's browser, then add it to your home screen:
+Open [edmorais.github.io/Tarot](https://edmorais.github.io/Tarot/) in your browser, then:
 
 - **iPhone or iPad (Safari):** tap **Share**, then **Add to Home Screen**.
-- **Android (Chrome):** tap **Install** when it is offered, or open the **⋮** menu and choose **Add to Home screen**.
+- **Android (Chrome):** tap **Settings → App & offline → Install**, or open the **⋮** menu and choose **Add to Home screen**.
+- **Computer (Chrome or Edge):** click **Settings → App & offline → Install**.
+- **Mac (Safari):** choose **File → Add to Dock**.
 
-Arcana then opens full screen, like any other app. It also works without a connection (see [Offline](#offline)).
+Arcana then opens in its own window, like any other app. It also works without a connection (see [Offline](#offline)).
 
 ## A reading, step by step
 

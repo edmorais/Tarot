@@ -42,7 +42,10 @@
   }
 
   async function install() {
-    if (await pwa.install()) ui.say('Arcana is on your home screen');
+    const result = await pwa.install();
+    if (result === 'installed') ui.say('Arcana is installed');
+    else if (result === 'failed')
+      ui.say(pwa.canInstall ? 'That did not work — please tap Install again' : 'Please install from your browser’s menu instead');
   }
 
   // each table has its own effect; say which one this table gets
@@ -181,12 +184,12 @@
           {#if pwa.installed}
             <span>Installed on this device.</span>
           {:else if pwa.canInstall}
-            <span>Add Arcana to your home screen. It opens full screen and works offline.</span>
+            <span>Install Arcana as an app. It opens in its own window and works offline.</span>
             <button class="btn-ghost" onclick={install}><Icon name="install" size={18} /> Install</button>
           {:else if pwa.isIos}
             <span>To install on iPhone or iPad: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</span>
           {:else}
-            <span>To install, use your browser’s menu: <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
+            <span>To install, use your browser’s menu: <strong>Install app</strong>, <strong>Add to Home screen</strong> or <strong>Add to Dock</strong>.</span>
           {/if}
         </div>
         {#if isDrawn(settings.deck)}

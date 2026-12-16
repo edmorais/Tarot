@@ -9,7 +9,13 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+/** Web Install API; with no arguments it installs the current page's app. */
+type InstallNavigator = Navigator & { install?: () => Promise<unknown> };
+
+export type InstallResult = 'installed' | 'dismissed' | 'failed';
+
 class Pwa {
+  /** the browser can show its install dialog from a button */
   canInstall = $state(false);
   installed = $state(false);
   isIos = false;
@@ -21,13 +27,22 @@ class Pwa {
   downloading = $state<{ deck: DeckId; done: number; total: number } | null>(null);
 
   private deferred: BeforeInstallPromptEvent | null = null;
+  private webInstall = false;
   private applyUpdate: ((reload?: boolean) => Promise<void>) | null = null;
 
   init() {
-    const standalone =
-      matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-    this.installed = standalone;
-    this.isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+    const standalone = matchMedia('(display-mode: standalone)');
+    this.installed = standalone.matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+    // an installed desktop app can move between its own window and a browser tab
+    standalone.addEventListener('change', (e) => {
+      if (e.matches) this.installed = true;
+    });
+    // iPadOS calls itself a Mac, but no Mac has a touch screen
+    const iPad = /macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+    this.isIos = (iPad || /iphone|ipad|ipod/i.test(navigator.userAgent)) && !/crios|fxios/i.test(navigator.userAgent);
+    // the API only works in a top-level page
+    this.webInstall = typeof (navigator as InstallNavigator).install === 'function' && window.top === window;
+    this.canInstall = this.webInstall;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       this.deferred = e as BeforeInstallPromptEvent;
@@ -48,13 +63,42 @@ class Pwa {
     await this.applyUpdate?.(true);
   }
 
-  async install() {
-    if (!this.deferred) return false;
-    await this.deferred.prompt();
-    const { outcome } = await this.deferred.userChoice;
+  /**
+   * Show the browser's install dialog. Call it straight from a tap: both routes need one.
+   * Prefers the Web Install API, then the stored beforeinstallprompt event.
+   */
+  async install(): Promise<InstallResult> {
+    if (this.webInstall) {
+      try {
+        // also resolves when the app was already installed and the browser opened it
+        await (navigator as InstallNavigator).install!();
+        this.installed = true;
+        return 'installed';
+      } catch (err) {
+        // AbortError: the user closed the dialog, so they may try again
+        if (err instanceof DOMException && err.name === 'AbortError') return 'dismissed';
+        console.warn('navigator.install() failed', err);
+        this.webInstall = false;
+        this.canInstall = !!this.deferred;
+        // the failed call may have used up the tap; if so, the next one takes the older route
+        if (!this.deferred || !navigator.userActivation?.isActive) return 'failed';
+      }
+    }
+    const prompt = this.deferred;
+    if (!prompt) return 'failed';
+    // an event can prompt only once; the browser sends a new one if it can ask again
     this.deferred = null;
     this.canInstall = false;
-    return outcome === 'accepted';
+    try {
+      await prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      if (outcome !== 'accepted') return 'dismissed';
+      this.installed = true;
+      return 'installed';
+    } catch (err) {
+      console.warn('install prompt failed', err);
+      return 'failed';
+    }
   }
 
   /** photo decks only; drawn decks need no download */
