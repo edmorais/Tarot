@@ -60,30 +60,30 @@ const BASE: LookParams = {
 const PARAMS: Record<Exclude<LookId, 'none'>, Partial<LookParams>> = {
   // Candlelit Velvet: flames and gold bloom with a warm halo; soft grain, a dark warm vignette
   candle: {
-    bloom: [0.75, 0.55, 0.62], bloomTint: [1.25, 0.72, 0.38],
-    shadow: [1.06, 0.95, 0.86], high: [1.05, 0.98, 0.88], split: 0.7,
-    sat: 1.06, contrast: 1.08, vig: 0.62, vigColor: [0.22, 0.09, 0.04], grain: 0.035,
+    bloom: [0.26, 0.4, 0.92], bloomTint: [1.15, 0.8, 0.52],
+    shadow: [1.04, 0.97, 0.92], high: [1.02, 1.0, 0.95], split: 0.6,
+    sat: 1.02, contrast: 1.05, vig: 0.5, vigColor: [0.22, 0.09, 0.04], grain: 0.018,
   },
   // Slate & Stone: mist drifting over the table, fireflies rising through it
   mist: {
-    bloom: [0.55, 0.7, 0.55], bloomTint: [0.95, 1.1, 0.85],
+    bloom: [0.28, 0.5, 0.88], bloomTint: [0.95, 1.1, 0.85],
     shadow: [0.9, 1.04, 1.0], high: [1.04, 1.02, 0.92], split: 0.7,
-    sat: 0.88, contrast: 1.05, vig: 0.66, vigColor: [0.05, 0.1, 0.09], grain: 0.02,
-    mist: 0.85, mistColor: [0.7, 0.8, 0.78], sparkle: 0.9, sparkColor: [1.0, 0.9, 0.45], drift: 1,
+    sat: 0.98, contrast: 1.05, vig: 0.5, vigColor: [0.05, 0.1, 0.09], grain: 0.02,
+    mist: 0.36, mistColor: [0.7, 0.8, 0.78], sparkle: 0.9, sparkColor: [1.0, 0.9, 0.45], drift: 1,
   },
-  // Starry Night: teal shadows, golden highlights, a slow nebula in the dark, twinkling stars
+  // Starry Night: a slow nebula in the dark, twinkling stars. The grade is gentle, so cards keep their colours
   astral: {
-    bloom: [0.7, 0.6, 0.5], bloomTint: [0.75, 1.0, 1.25],
-    shadow: [0.78, 1.02, 1.2], high: [1.12, 1.0, 0.8], split: 1,
-    sat: 1.1, contrast: 1.1, vig: 0.7, vigColor: [0.04, 0.06, 0.16], grain: 0.02, ca: 0.008,
-    nebula: 0.55, sparkle: 1, sparkColor: [0.85, 0.95, 1],
+    bloom: [0.32, 0.5, 0.85], bloomTint: [0.75, 1.0, 1.25],
+    shadow: [0.94, 1.0, 1.08], high: [1.05, 1.0, 0.92], split: 0.8,
+    sat: 1.04, contrast: 1.05, vig: 0.6, vigColor: [0.06, 0.07, 0.2], grain: 0.012,
+    nebula: 0.14, sparkle: 0.5, sparkColor: [0.85, 0.95, 1],
   },
   // Parchment: shafts of afternoon sun from the window, dust glinting where the light catches it.
   // No bloom: this table is bright enough to set it off everywhere; warm browns, never black.
   sunbeam: {
-    shadow: [0.96, 0.92, 0.9], high: [1.04, 1.0, 0.9], split: 0.7,
-    sat: 1.06, contrast: 1.08, vig: 0.4, vigColor: [0.55, 0.4, 0.28], grain: 0.012,
-    beams: 0.55, beamColor: [1.0, 0.86, 0.6], sparkle: 1, sparkColor: [1.0, 0.95, 0.8], drift: 0.25,
+    shadow: [0.97, 0.95, 0.93], high: [1.01, 1.0, 0.96], split: 0.6,
+    sat: 1.03, contrast: 1.06, vig: 0.3, vigColor: [0.55, 0.4, 0.28], grain: 0.012,
+    beams: 0.26, beamColor: [1.0, 0.93, 0.8], sparkle: 0.55, sparkColor: [1.0, 0.95, 0.8], drift: 0.25,
   },
 };
 
@@ -192,7 +192,7 @@ void main() {
     float n1 = fbm(da * 1.7 + vec2(uTime * .012, -uTime * .006));
     float n2 = fbm(da * 3.4 + n1 * 2.2 + vec2(-uTime * .01, 0.));
     vec3 neb = mix(vec3(.35, .12, .6), vec3(.05, .45, .6), n2) * smoothstep(.45, 1.05, n1 + n2 * .6);
-    col += uNebula * neb * (1. - smoothstep(.04, .45, lum));
+    col += uNebula * neb * (1. - smoothstep(.04, .28, lum));
   }
 
   // drifting mist, thicker in the distance (the top of the screen) and around the edges
@@ -281,6 +281,12 @@ export class Fx {
     this.w = s.x;
     this.h = s.y;
     this.pr = pr;
+    // screens with small pixels hide jagged edges by themselves; the others need smoothing
+    const samples = pr < 1.5 && !this.lowPower ? 4 : 0;
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples !== samples) rt.dispose();
+      rt.samples = samples;
+    }
     this.composer.setPixelRatio(pr);
     this.composer.setSize(s.x, s.y);
     this.grade.uniforms.uRes.value.set(s.x * pr, s.y * pr);

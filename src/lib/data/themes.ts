@@ -1,4 +1,4 @@
-import type { TablePattern } from '../three/textures';
+import type { TablePattern } from '../three/surfaces';
 import type { Props } from '../three/atmosphere';
 
 export type ThemeId = 'velvet' | 'starry' | 'parchment' | 'stone';
@@ -7,7 +7,11 @@ export interface Theme {
   id: ThemeId;
   name: string;
   dark: boolean;
-  table: { pattern: TablePattern; base: string; accent: string; sheen?: string };
+  table: { pattern: TablePattern; base: string; sheen?: string };
+  /** the light under the next card to turn */
+  glow: string;
+  /** how much of its own light a card carries, so its picture stays clear in the dark */
+  cardLight: number;
   fog: string;
   key: { color: string; intensity: number };
   candle?: { color: string; intensity: number };
@@ -21,10 +25,11 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     id: 'velvet', name: 'Candlelit Velvet', dark: true,
-    table: { pattern: 'velvet', base: '#3a0f22', accent: '#d8b66a', sheen: '#c0607a' },
+    table: { pattern: 'velvet', base: '#551630', sheen: '#a8485f' },
+    glow: '#ffc067', cardLight: 0.3,
     fog: '#0b0508',
-    key: { color: '#ffe2b8', intensity: 1.6 },
-    candle: { color: '#ffa850', intensity: 26 },
+    key: { color: '#fff0d8', intensity: 2 },
+    candle: { color: '#ffc48c', intensity: 14 },
     hemi: { sky: '#6b4a5a', ground: '#120408', intensity: 0.55 },
     dust: '#ffd9a0',
     props: 'candles',
@@ -36,10 +41,11 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'starry', name: 'Starry Night', dark: true,
-    table: { pattern: 'stars', base: '#0f1838', accent: '#b9c4ff', sheen: '#4a5ab0' },
+    table: { pattern: 'stars', base: '#141f4a', sheen: '#34427c' },
+    glow: '#8fa6ff', cardLight: 0.3,
     fog: '#04060f',
-    key: { color: '#cfd8ff', intensity: 1.5 },
-    candle: { color: '#9fb0ff', intensity: 14 },
+    key: { color: '#e9ecff', intensity: 1.8 },
+    candle: { color: '#a9b8ff', intensity: 9 },
     hemi: { sky: '#4a5590', ground: '#02030a', intensity: 0.6 },
     dust: '#cdd6ff',
     props: 'stars',
@@ -51,9 +57,10 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'parchment', name: 'Parchment', dark: false,
-    table: { pattern: 'parchment', base: '#d6c29b', accent: '#7a4f24' },
+    table: { pattern: 'parchment', base: '#b89a6c' },
+    glow: '#ffdf9a', cardLight: 0.12,
     fog: '#bda67c',
-    key: { color: '#fff4e0', intensity: 2.2 },
+    key: { color: '#fff8ec', intensity: 2 },
     hemi: { sky: '#fff6e6', ground: '#8a7450', intensity: 1.1 },
     dust: '#fff3d6',
     props: 'window',
@@ -65,10 +72,11 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'stone', name: 'Slate & Stone', dark: true,
-    table: { pattern: 'stone', base: '#3a3c40', accent: '#c9c4b8' },
+    table: { pattern: 'stone', base: '#767a80' },
+    glow: '#ffd08a', cardLight: 0.24,
     fog: '#0e0f11',
-    key: { color: '#f2efe8', intensity: 1.8 },
-    candle: { color: '#ffbb70', intensity: 12 },
+    key: { color: '#f2efe8', intensity: 2.1 },
+    candle: { color: '#ffcb94', intensity: 9 },
     hemi: { sky: '#8a8f99', ground: '#111214', intensity: 0.6 },
     dust: '#e8e4da',
     props: 'candle',

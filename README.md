@@ -78,7 +78,7 @@ All four decks have the full 78 cards: the 22 Major Arcana and the 56 Minor Arca
 
 - **Rider–Waite–Smith:** the best-known tarot deck, drawn by Pamela Colman Smith in 1909.
 - **Tarot de Marseille:** the classic French pattern, from Jean Dodal's woodcut deck (Lyon, about 1701).
-- **Celestial:** an original deck, a star atlas in gold foil. Its gold catches the light on the table.
+- **Celestial:** an original deck, an engraved star atlas in gold foil: the figures of the constellations stand behind their stars. Its gold catches the light on the table.
 - **Art Nouveau:** an original deck, a herbarium in the language of flowers, in inked pastel.
 
 The narrators describe the picture on the card that is in front of you, so the same card reads a little differently in each deck. If you change the deck during a reading, the story is retold with the new pictures.
@@ -110,7 +110,7 @@ Tap the gear at the top right.
 
 **Look & feel**
 - **Deck:** one of the four decks.
-- **Table:** Candlelit Velvet, Starry Night, Parchment or Slate & Stone. Each table has its own light: candles, starlight or a window.
+- **Table:** Candlelit Velvet, Starry Night, Parchment or Slate & Stone. Each table has its own light, its own surface and a pattern under the cards: gold embroidery by candlelight, a star chart on glass over a deep night sky, beside a brass armillary sphere, an inked compass rose with a quill in the window light, or a wheel carved into mossy flagstones.
 - **Text size:** Small, Medium or Large, for the story text.
 - **Position names:** show what each place in the spread means, on the table.
 - **Visual effects:** each table gets its own touch of magic. Candlelit Velvet glows in the candlelight, Starry Night has a slow nebula and twinkling stars, Slate & Stone has drifting mist and fireflies, and Parchment has shafts of afternoon sun with dust turning in the light. Turn it off for the plain table.

@@ -2,7 +2,7 @@
 // with the app's fonts. Results are cached per card. Nothing is downloaded,
 // so these decks are always available offline.
 import { CARD_BY_ID } from '../data/cards';
-import { ART_DECKS, H, W, type ArtDeckId, type Mode } from './styles';
+import { ART_DECKS, H, rwsBack, W, type ArtDeckId, type Mode } from './styles';
 
 export interface Rendered {
   color: HTMLCanvasElement;
@@ -21,18 +21,18 @@ function ensureFonts() {
   return fontsReady;
 }
 
-async function svgToCanvas(svg: string): Promise<HTMLCanvasElement> {
+export async function svgToCanvas(svg: string, w = W, h = H): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
-    img.width = W;
-    img.height = H;
+    img.width = w;
+    img.height = h;
     img.src = url;
     await img.decode();
     const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    c.getContext('2d')!.drawImage(img, 0, 0, W, H);
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')!.drawImage(img, 0, 0, w, h);
     return c;
   } finally {
     URL.revokeObjectURL(url);
@@ -87,6 +87,11 @@ export function renderBack(deck: ArtDeckId): Promise<Rendered> {
     faces.set(key, p);
   }
   return p;
+}
+
+/** The back of the Rider–Waite–Smith scans, which is drawn too. */
+export function renderRwsBack(): Promise<HTMLCanvasElement> {
+  return svgToCanvas(rwsBack());
 }
 
 /** An object URL of the card face, for <img> elements. */

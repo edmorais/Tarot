@@ -1,7 +1,8 @@
 // What makes each table feel like a place: candles on velvet and stone,
-// twinkling star motes on the night table, window light on parchment.
+// star motes and an armillary sphere on the night table, window light and a quill on parchment.
 import * as THREE from 'three';
 import type { Theme } from '../data/themes';
+import { armillary, crystals, inkwell, propMats } from './props';
 
 export interface Box {
   minX: number;
@@ -154,11 +155,13 @@ const SPARKLE_VERT = /* glsl */ `
   attribute float phase;
   uniform float time;
   uniform float size;
+  uniform vec4 clear; // minX, minZ, maxX, maxZ: nothing twinkles in front of the cards
   varying float vTw;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     float tw = 0.5 + 0.5 * sin(time * (1.2 + fract(phase) * 2.0) + phase * 6.2831);
-    vTw = tw * tw;
+    vec2 gap = max(clear.xy - position.xz, position.xz - clear.zw);
+    vTw = tw * tw * (position.y < 0.0 ? 1.0 : smoothstep(0.0, 0.5, max(gap.x, gap.y)));
     gl_PointSize = size * (0.4 + vTw) * (300.0 / -mv.z);
     gl_Position = projectionMatrix * mv;
   }`;
@@ -186,20 +189,29 @@ export class Atmosphere {
   private sun = new THREE.SpotLight('#fff0d4', 0, 0, 0.55, 0.65, 1.2);
   private sparkles: THREE.Points;
   private sparkleSeed: Float32Array;
+  /** stars hanging at different depths beneath the glass of the night table */
+  private deep: THREE.Points;
   private anchor = new THREE.Vector3();
-  private anchorGoal = new THREE.Vector3();
-  private placed = false;
-  private brass: THREE.MeshStandardMaterial;
+  /** shiny materials, which need the environment map to reflect */
+  private shiny: THREE.MeshStandardMaterial[];
+  private sphere: ReturnType<typeof armillary>;
+  private quill: THREE.Group;
+  private quartz: THREE.Group;
   private env: () => THREE.Texture | null;
 
   constructor(env: () => THREE.Texture | null) {
     const mats = {
-      wax: new THREE.MeshStandardMaterial({ color: '#efe4cc', roughness: 0.55, emissive: '#ff9a40', emissiveIntensity: 0.12 }),
+      wax: new THREE.MeshStandardMaterial({ color: '#efe4cc', roughness: 0.55, emissive: '#ff9a40', emissiveIntensity: 0.07 }),
       brass: new THREE.MeshStandardMaterial({ color: '#7d5a24', metalness: 0.85, roughness: 0.42 }),
       flame: new THREE.SpriteMaterial({ map: flameTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
-      halo: new THREE.SpriteMaterial({ map: haloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0.32 }),
+      halo: new THREE.SpriteMaterial({ map: haloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0.16 }),
     };
-    this.brass = mats.brass;
+    const pm = propMats();
+    this.shiny = [mats.brass, pm.brass, pm.quartz, pm.glass];
+    this.sphere = armillary(pm);
+    this.quill = inkwell(pm);
+    this.quartz = crystals(pm);
+    this.group.add(this.sphere.group, this.quill, this.quartz);
     this.env = env;
     this.candles = [new Candle(0.62, 0.11, mats), new Candle(0.4, 0.1, mats), new Candle(0.26, 0.09, mats)];
     for (const c of this.candles) this.group.add(c.group);
@@ -211,6 +223,14 @@ export class Atmosphere {
     this.sun.shadow.bias = -0.0005;
     this.group.add(this.sun, this.sun.target);
 
+    const twinkle = (size: number, color: string) => new THREE.ShaderMaterial({
+      vertexShader: SPARKLE_VERT,
+      fragmentShader: SPARKLE_FRAG,
+      uniforms: { time: { value: 0 }, size: { value: size }, color: { value: new THREE.Color(color) }, clear: { value: new THREE.Vector4() } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
     const N = 170;
     const pos = new Float32Array(N * 3);
     const phase = new Float32Array(N);
@@ -224,39 +244,50 @@ export class Atmosphere {
     geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
     this.sparkles = new THREE.Points(
       geo,
-      new THREE.ShaderMaterial({
-        vertexShader: SPARKLE_VERT,
-        fragmentShader: SPARKLE_FRAG,
-        uniforms: { time: { value: 0 }, size: { value: 0.2 }, color: { value: new THREE.Color('#e6ecff') } },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
+      twinkle(0.16, '#e6ecff'),
     );
     this.sparkles.frustumCulled = false;
-    this.group.add(this.sparkles);
+
+    const M = 520;
+    const dp = new Float32Array(M * 3), dph = new Float32Array(M);
+    for (let i = 0; i < M; i++) {
+      dp.set([(Math.random() - 0.5) * 30, -0.25 - Math.random() * 2.4, (Math.random() - 0.5) * 26], i * 3);
+      dph[i] = Math.random() * 10;
+    }
+    const dgeo = new THREE.BufferGeometry();
+    dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    dgeo.setAttribute('phase', new THREE.BufferAttribute(dph, 1));
+    this.deep = new THREE.Points(dgeo, twinkle(0.13, '#cfdcff'));
+    this.deep.renderOrder = -4; // under the shadows and the chart on the glass
+    this.group.add(this.sparkles, this.deep);
   }
 
   setTheme(t: Theme) {
-    // brass needs something to reflect; the env map exists once the renderer is attached
-    if (!this.brass.envMap && this.env()) {
-      this.brass.envMap = this.env();
-      this.brass.needsUpdate = true;
+    // brass and glass need something to reflect; the env map exists once the renderer is attached
+    const env = this.env();
+    for (const m of this.shiny) {
+      if (m.envMap || !env) continue;
+      m.envMap = env;
+      m.needsUpdate = true;
     }
     this.props = t.props ?? null;
     const n = this.props === 'candles' ? 3 : this.props === 'candle' ? 1 : 0;
     this.candles.forEach((c, i) => (c.group.visible = i < n));
-    this.lightBase = this.props === 'candles' ? 4.5 : this.props === 'candle' ? 3 : 0;
+    this.lightBase = this.props === 'candles' ? 2.4 : this.props === 'candle' ? 2 : 0;
     this.light.color.set(t.candle?.color ?? '#ffae5c');
-    this.sun.intensity = this.props === 'window' ? 90 : 0;
+    this.sun.intensity = this.props === 'window' ? 20 : 0;
     this.sun.visible = this.props === 'window';
-    this.sparkles.visible = this.props === 'stars';
+    this.sparkles.visible = this.deep.visible = this.props === 'stars';
+    this.sphere.group.visible = this.props === 'stars';
+    this.quill.visible = this.props === 'window';
+    this.quartz.visible = this.props === 'candle';
   }
 
   /** battery saver: the window light stops casting shadows, the star motes thin out */
   setLowPower(on: boolean) {
     this.sun.castShadow = !on;
     this.sparkles.geometry.setDrawRange(0, on ? 60 : Infinity);
+    this.deep.geometry.setDrawRange(0, on ? 200 : Infinity);
   }
 
   get hasFlame() {
@@ -269,13 +300,10 @@ export class Atmosphere {
   }
 
   /** Keep the props near the spread without ever standing on it. */
-  update(dt: number, t: number, layout: Box, look: THREE.Vector3) {
+  update(t: number, layout: Box, look: THREE.Vector3) {
     // candles stand beyond the far-left corner of the spread
-    this.anchorGoal.copy(this.anchorFor(layout));
-    if (!this.placed) {
-      this.anchor.copy(this.anchorGoal);
-      this.placed = true;
-    } else this.anchor.lerp(this.anchorGoal, 1 - Math.exp(-dt * 2.5));
+    // (they jump there when the spread changes, together with the pattern on the table)
+    this.anchor.copy(this.anchorFor(layout));
     const offsets = [[0, 0], [0.34, -0.3], [-0.3, -0.36]];
     let n = 0;
     this.candles.forEach((c, i) => {
@@ -283,6 +311,11 @@ export class Atmosphere {
       c.group.position.set(this.anchor.x + offsets[i][0], 0, this.anchor.z + offsets[i][1]);
       n += c.flicker(t);
     });
+    const { x, z } = this.anchor;
+    this.sphere.group.position.set(x, 0, z - 0.1);
+    this.sphere.rings.rotation.y = t * 0.12;
+    this.quill.position.set(x + 0.05, 0, z - 0.05);
+    this.quartz.position.set(x + 0.52, 0, z - 0.12);
     if (this.hasFlame) {
       const main = this.candles[0];
       this.flamePos.set(main.group.position.x, main.height + 0.18, main.group.position.z);
@@ -303,7 +336,10 @@ export class Atmosphere {
         pos.setXYZ(i, look.x + s[i * 3] + Math.sin(t * 0.07 + i) * 0.3, s[i * 3 + 1] + Math.sin(t * 0.13 + i * 1.7) * 0.12, look.z + s[i * 3 + 2]);
       }
       pos.needsUpdate = true;
-      (this.sparkles.material as THREE.ShaderMaterial).uniforms.time.value = t;
+      const u = (this.sparkles.material as THREE.ShaderMaterial).uniforms;
+      u.time.value = t;
+      u.clear.value.set(layout.minX, layout.minZ, layout.maxX, layout.maxZ);
+      (this.deep.material as THREE.ShaderMaterial).uniforms.time.value = t * 0.6;
     }
   }
 }

@@ -5,8 +5,9 @@ import type { Spread } from '../data/spreads';
 import type { Theme } from '../data/themes';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DECK_BY_ID, faceUrl, isDrawn, type DeckId } from '../data/decks';
-import { cardBackTexture, dotTexture, glowTexture, tableTexture } from './textures';
-import { renderBack, renderFace, type Rendered } from '../art/render';
+import { marseilleBackTexture, dotTexture, glowTexture } from './textures';
+import { centrepiece, tableSurface, TABLE_SIZE, type Surface } from './surfaces';
+import { renderBack, renderFace, renderRwsBack, type Rendered } from '../art/render';
 import { Atmosphere } from './atmosphere';
 import { sfx, haptic } from '../audio/sfx';
 
@@ -22,6 +23,12 @@ const CARD_T = 0.0065;
 const STACK_STEP = 0.0062;
 const TILT = 0.38; // camera angle from vertical, radians
 const FOV = 36;
+
+/** how far below the cards the sky of Starry Night lies */
+const SKY_DEPTH = 3;
+
+/** how strongly each centrepiece shows; the cards come first */
+const DECAL_OPACITY = { velvet: 0.6, stars: 0.5, parchment: 0.5, stone: 0.8 } as const;
 
 const DEG = Math.PI / 180;
 /** how far the user may turn, tip and zoom the view */
@@ -167,6 +174,13 @@ export class TableRig {
   private loader = new THREE.TextureLoader();
 
   private table: THREE.Mesh;
+  private surface: Surface | null = null;
+  /** Starry Night only: a pane of glass that catches the shadows, with the sky far below it */
+  private glass: THREE.Mesh;
+  private cardLight = 0;
+  private decalPattern = '';
+  /** the motif on the table under the spread */
+  private decal: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   private candle = new THREE.PointLight('#ffa850', 0, 0, 2);
@@ -210,10 +224,21 @@ export class TableRig {
     this.stack.forEach((c, i) => this.place(c, this.stackPose(i)));
 
     // table
-    this.table = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial());
+    this.table = new THREE.Mesh(new THREE.PlaneGeometry(TABLE_SIZE, TABLE_SIZE), new THREE.MeshStandardMaterial());
     this.table.rotation.x = -Math.PI / 2;
     this.table.receiveShadow = true;
-    this.root.add(this.table);
+    this.decal = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false }));
+    this.decal.rotation.x = -Math.PI / 2;
+    this.decal.position.y = 0.0006;
+    this.decal.renderOrder = -1;
+    this.decal.receiveShadow = true;
+    this.decal.visible = false;
+    this.glass = new THREE.Mesh(this.table.geometry, new THREE.ShadowMaterial({ opacity: 0.62, color: '#01020a', depthWrite: false }));
+    this.glass.rotation.x = -Math.PI / 2;
+    this.glass.position.y = 0.0003;
+    this.glass.renderOrder = -3;
+    this.glass.receiveShadow = true;
+    this.root.add(this.table, this.glass, this.decal);
 
     // lights
     this.key.position.set(3.5, 10, 5);
@@ -278,16 +303,30 @@ export class TableRig {
   // ───────────────────────── appearance ─────────────────────────
 
   applyTheme(t: Theme) {
-    const map = tableTexture(t.table.pattern, t.table.base, t.table.accent);
+    this.surface?.map.dispose();
+    this.surface?.bump.dispose();
+    this.surface = tableSurface(t.table.pattern, t.table.base);
+    const { map, bump: bumpMap, bumpScale, roughness } = this.surface;
     const old = this.table.material as THREE.Material;
-    if (t.table.sheen) {
+    const sky = t.table.pattern === 'stars';
+    this.glass.visible = sky;
+    this.table.position.y = sky ? -SKY_DEPTH : 0;
+    this.cardLight = t.cardLight;
+    for (const m of [this.backMat, ...this.cards.map((c) => c.front.material)]) {
+      if (m instanceof THREE.MeshPhysicalMaterial) m.emissiveIntensity = t.cardLight;
+    }
+    if (sky) {
+      this.table.material = new THREE.MeshBasicMaterial({ map }); // the sky gives its own light
+    } else if (t.table.sheen) {
       this.table.material = new THREE.MeshPhysicalMaterial({
-        map, roughness: 0.92, sheen: 1, sheenColor: new THREE.Color(t.table.sheen), sheenRoughness: 0.45,
+        map, bumpMap, bumpScale, roughness, sheen: 1, sheenColor: new THREE.Color(t.table.sheen), sheenRoughness: 0.45,
       });
     } else {
-      this.table.material = new THREE.MeshStandardMaterial({ map, roughness: t.table.pattern === 'stone' ? 0.55 : 0.88 });
+      this.table.material = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale, roughness });
     }
     old.dispose();
+    void this.applyCentrepiece(t);
+    (this.glow.material as THREE.MeshBasicMaterial).color.set(t.glow);
     this.hemi.color.set(t.hemi.sky);
     this.hemi.groundColor.set(t.hemi.ground);
     this.hemi.intensity = t.hemi.intensity;
@@ -309,19 +348,41 @@ export class TableRig {
     this.slotMat.needsUpdate = true;
   }
 
+  private async applyCentrepiece(t: Theme) {
+    const { pattern } = t.table;
+    this.decalPattern = pattern;
+    this.decal.visible = false;
+    const c = await centrepiece(pattern).catch(() => null);
+    if (!c || this.decalPattern !== pattern) return; // the table changed again meanwhile
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const m = this.decal.material;
+    m.map?.dispose();
+    m.map = map;
+    // embroidery is metal thread; ink and carving are matt
+    const gold = pattern === 'velvet';
+    m.envMap = gold ? this.env : null;
+    m.envMapIntensity = 0.5;
+    m.metalness = gold ? 0.55 : 0;
+    m.roughness = gold ? 0.45 : 0.9;
+    m.opacity = DECAL_OPACITY[pattern];
+    m.needsUpdate = true;
+    this.decal.visible = true;
+  }
+
   async applyDeck(id: DeckId) {
     this.deckId = id;
     this.edgeMat.color.set(DECK_BY_ID[id].edge);
     this.blankMat.color.set(DECK_BY_ID[id].edge);
     for (const c of this.cards) if (c.faceId) void this.setFace(c, c.faceId);
     let maps: FaceMaps;
-    if (isDrawn(id)) {
-      try {
-        maps = this.mapsFrom(await renderBack(id));
-      } catch {
-        maps = { map: cardBackTexture('rws') };
-      }
-    } else maps = { map: cardBackTexture(id) };
+    try {
+      if (id === 'marseille') maps = { map: marseilleBackTexture() };
+      else maps = this.mapsFrom(isDrawn(id) ? await renderBack(id) : { color: await renderRwsBack() });
+    } catch {
+      maps = { map: marseilleBackTexture() };
+    }
     if (this.deckId !== id) return; // the deck changed again meanwhile
     const m = this.backMat;
     const old = [m.map, m.metalnessMap, m.roughnessMap];
@@ -331,7 +392,9 @@ export class TableRig {
 
   /** Configure a card material for plain or gold-foil maps. */
   private applyMaps(m: THREE.MeshPhysicalMaterial, maps: FaceMaps, roughness: number) {
-    m.map = maps.map;
+    m.map = m.emissiveMap = maps.map;
+    m.emissive.set('#ffffff');
+    m.emissiveIntensity = this.cardLight;
     if (maps.metal && maps.rough) {
       m.metalnessMap = maps.metal;
       m.roughnessMap = maps.rough;
@@ -452,6 +515,11 @@ export class TableRig {
       m.position.set(p.x, 0.001 + (p.over != null ? 0.0005 : 0), p.z);
       this.slotGroup.add(m);
     }
+    const b = this.layoutBox();
+    const r = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 0.75;
+    this.decal.position.x = (b.minX + b.maxX) / 2;
+    this.decal.position.z = (b.minZ + b.maxZ) / 2;
+    this.decal.scale.set(r, r, 1);
     this.slots = spread.positions.map(() => null);
     this.deckPos.copy(this.homeDeckPos());
   }
@@ -1004,7 +1072,7 @@ export class TableRig {
       this.candle.position.set(this.camLook.x - 3.8, 2.6, this.camLook.z - 2.4);
     }
 
-    this.atmo.update(dt, t, this.layoutBox(), this.camLook);
+    this.atmo.update(t, this.layoutBox(), this.camLook);
 
     // candle flicker
     if (this.candleBase) {
