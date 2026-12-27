@@ -28,7 +28,7 @@ const FOV = 36;
 const SKY_DEPTH = 3;
 
 /** how strongly each centrepiece shows; the cards come first */
-const DECAL_OPACITY = { velvet: 0.6, stars: 0.5, parchment: 0.5, stone: 0.8 } as const;
+const DECAL_OPACITY = { velvet: 0.42, stars: 0.5, parchment: 0.5, stone: 0.8 } as const;
 
 const DEG = Math.PI / 180;
 /** how far the user may turn, tip and zoom the view */

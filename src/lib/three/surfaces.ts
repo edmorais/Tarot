@@ -327,12 +327,25 @@ function decalSvg(pattern: TablePattern): string {
   }
 }
 
+/** Rub the gold thread away unevenly, as if from years of hands and cards. */
+function wear(c: HTMLCanvasElement) {
+  const patches = fractal(51, 5, 5, 4), threads = fractal(52, 128, 128, 3);
+  const [m, mg] = canvas();
+  const img = mg.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) img.data[i * 4 + 3] = 255 * clamp01(smooth(0.36, 0.66, patches[i]) * 0.7 + (threads[i] - 0.5) * 0.9);
+  mg.putImageData(img, 0, 0);
+  const g2 = c.getContext('2d')!;
+  g2.globalCompositeOperation = 'destination-out';
+  g2.drawImage(m, 0, 0, c.width, c.height);
+  return c;
+}
+
 const decals = new Map<TablePattern, Promise<HTMLCanvasElement>>();
 
 export function centrepiece(pattern: TablePattern): Promise<HTMLCanvasElement> {
   let p = decals.get(pattern);
   if (!p) {
-    p = svgToCanvas(decalSvg(pattern), DECAL_PX, DECAL_PX);
+    p = svgToCanvas(decalSvg(pattern), DECAL_PX, DECAL_PX).then((c) => (pattern === 'velvet' ? wear(c) : c));
     decals.set(pattern, p);
     p.catch(() => decals.delete(pattern));
   }
